@@ -70,15 +70,31 @@ def test_ftb4_short_row_tolerated():
     assert reader.truncated is False
 
 
-def test_ftb4_long_row_raises_field_count():
-    """A row longer than its %F header with no quoted span to rejoin fails with
-    a field-count error naming table, line and counts, not a conversion error."""
+def test_ftb4_long_row_raises_only_when_surplus_has_value(tmp_path):
+    """A row longer than its %F header whose surplus holds a value fails with a
+    field-count error naming table, line and counts. A surplus that is only
+    empty fields (a trailing tab) shifted nothing and is dropped."""
     with pytest.raises(XerParseError) as exc:
         Reader(fixture("struct_ragged_long.xer"))
     assert exc.value.kind == "ragged_row"
     assert exc.value.table == "TASK"
     assert exc.value.line == 83
     assert "expected 60 fields, got 61" in str(exc.value)
+
+    content = (
+        "ERMHDR\t22.12\t2024-07-29\tProject\n"
+        "%T\tTASK\n"
+        "%F\ttask_id\ttask_code\ttask_name\ttarget_drtn_hr_cnt\n"
+        "%R\t1\tA1\tPump\t8\t\n"
+        '%R\t2\tA2\t"Pump\tB"\t4\t\t\n'
+        "%E\n"
+    )
+    path = tmp_path / "trailing_tab.xer"
+    path.write_text(content, encoding="utf-8")
+    tasks = {t.task_code: t for t in Reader(str(path)).activities}
+    assert tasks["A1"].target_drtn_hr_cnt == 8.0
+    assert tasks["A2"].task_name == "Pump\tB"
+    assert tasks["A2"].target_drtn_hr_cnt == 4.0
 
 
 def test_ftb4_quoted_tab_value_rejoined(tmp_path):

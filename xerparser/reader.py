@@ -457,7 +457,8 @@ class Reader:
                 values = row[1:]
                 if len(values) > len(current_headers):
                     values = _rejoin_quoted_values(values, len(current_headers))
-                if len(values) > len(current_headers):
+                # An all-empty surplus is a trailing tab: nothing shifted, so drop it.
+                if any(values[len(current_headers):]):
                     raise XerParseError(
                         "ragged_row",
                         f"expected {len(current_headers)} fields, got {len(values)}",
